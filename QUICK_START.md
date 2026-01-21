@@ -24,6 +24,9 @@ playwright install chromium
 mysql -u root -p
 CREATE DATABASE automation_bot CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 exit;
+
+# Test database connection
+python test_database.py
 ```
 
 ### 3. Configure Environment
@@ -42,7 +45,11 @@ copy .env.example .env  # Windows
 ### 4. Initialize Database
 
 ```bash
+# Initialize tables
 python database/init_db.py
+
+# Verify setup
+python test_database.py
 ```
 
 ### 5. Run the System
