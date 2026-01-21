@@ -1,0 +1,5 @@
+# ADB system configuration
+enabled: true
+retry_limit: 3
+timeout: 10  # seconds
+device_check_interval: 60  # seconds

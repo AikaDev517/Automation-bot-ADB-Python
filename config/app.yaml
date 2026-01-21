@@ -1,0 +1,4 @@
+# System limits & behavior
+max_running_teams: 10
+environment: development  # or 'production'
+log_level: INFO

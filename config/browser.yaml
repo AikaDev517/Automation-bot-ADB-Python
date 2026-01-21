@@ -1,0 +1,7 @@
+# Browser automation config
+headless: true  # Set to false for debugging
+timeout: 30000  # milliseconds
+slow_motion: 0  # milliseconds delay between actions (0 = no delay)
+viewport:
+  width: 1920
+  height: 1080
