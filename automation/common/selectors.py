@@ -7,14 +7,14 @@ class ManagmentSelectors:
     """Selectors for managment.io"""
     
     # Login page selectors
-    USERNAME_INPUT = 'input[name="username"], input[type="email"], input[id*="username"], input[id*="email"]'
-    PASSWORD_INPUT = 'input[name="password"], input[type="password"], input[id*="password"]'
-    LOGIN_BUTTON = 'button[type="submit"], button:has-text("Login"), button:has-text("Sign in"), button[id*="login"]'
+    USERNAME_INPUT = 'input[placeholder="Enter username"], input[type="text"].form-control, input[name="username"], input[type="email"], input[id*="username"], input[id*="email"]'
+    PASSWORD_INPUT = 'input[placeholder="Enter password"], input[type="password"].form-control, input[name="password"], input[type="password"], input[id*="password"]'
+    LOGIN_BUTTON = 'button[type="submit"]:has-text("Log in"), button[type="submit"], button:has-text("Login"), button:has-text("Sign in"), button[id*="login"]'
     
-    # OTP selectors
-    OTP_INPUT = 'input[name="otp"], input[name="code"], input[type="text"][maxlength="6"], input[id*="otp"], input[id*="code"]'
-    OTP_SUBMIT_BUTTON = 'button:has-text("Verify"), button:has-text("Submit"), button[type="submit"]'
-    OTP_REQUIRED_INDICATOR = 'text=/OTP|verification|code/i'
+    # OTP/Confirmation code selectors
+    OTP_INPUT = 'input[placeholder="Enter confirmation code"], input[placeholder*="confirmation"], input[name="otp"], input[name="code"], input[type="text"][maxlength="6"], input[id*="otp"], input[id*="code"]'
+    OTP_SUBMIT_BUTTON = 'button:has-text("Send"), button:has-text("Verify"), button:has-text("Submit"), button[type="submit"]'
+    OTP_REQUIRED_INDICATOR = 'text=/OTP|verification|code|confirmation/i'
     
     # Dashboard selectors (indicators that user is logged in)
     DASHBOARD_INDICATORS = [

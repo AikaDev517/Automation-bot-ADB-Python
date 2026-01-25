@@ -35,11 +35,20 @@ class OTPHandler:
             logger.error(f"Error checking OTP requirement: {e}")
             return False
     
-    def fetch_otp(self, user_id: int, phone_number: Optional[str] = None) -> Optional[str]:
+    def fetch_otp(self, team_id: int, phone_number: Optional[str] = None, user_id: Optional[int] = None) -> Optional[str]:
         """
         Fetch OTP from OTP service
         Returns OTP code or None if failed
+        
+        Args:
+            team_id: Team ID (preferred)
+            phone_number: Phone number for OTP
+            user_id: User ID (for backward compatibility, treated as team_id)
         """
+        # Backward compatibility: use user_id as team_id if team_id not provided
+        if team_id is None and user_id is not None:
+            team_id = user_id
+            
         if not self.otp_service:
             logger.error("OTP service not configured")
             return None
@@ -49,7 +58,7 @@ class OTPHandler:
             time.sleep(2)
             
             # Fetch OTP from service (adjust based on your OTP service implementation)
-            otp = self.otp_service.get_otp(user_id=user_id, phone_number=phone_number)
+            otp = self.otp_service.get_otp(team_id=team_id, phone_number=phone_number)
             
             if otp:
                 logger.info(f"OTP fetched successfully: {otp[:2]}***")

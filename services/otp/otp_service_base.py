@@ -13,17 +13,19 @@ class OTPServiceBase(ABC):
     @abstractmethod
     def get_otp(
         self,
-        user_id: int,
+        team_id: int,
         phone_number: Optional[str] = None,
-        timeout: int = 60
+        timeout: int = 60,
+        user_id: Optional[int] = None  # Backward compatibility - treated as team_id
     ) -> Optional[str]:
         """
-        Fetch OTP code for a user
+        Fetch OTP code for a team
         
         Args:
-            user_id: User ID
+            team_id: Team ID (preferred)
             phone_number: Phone number (optional)
             timeout: Maximum time to wait for OTP in seconds
+            user_id: User ID (for backward compatibility, treated as team_id)
         
         Returns:
             OTP code as string, or None if not found

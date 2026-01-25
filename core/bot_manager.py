@@ -8,7 +8,7 @@ Ensures no duplicate runs.
 
 import logging
 import threading
-from typing import Dict, Optional
+from typing import Dict, Optional, List
 from core.team_manager import TeamManager
 from core.lock_manager import LockManager
 from core.device_manager import DeviceManager
@@ -113,34 +113,85 @@ class BotManager:
         Main bot execution loop.
         
         This is where the actual automation happens.
-        TODO: Implement the actual bot logic here.
         
         Args:
             team_id: Team ID
             team: Team data dictionary
         """
+        login_workflow = None
+        device_id = None
+        
         try:
-            logger.info(f"Bot running for team {team_id}")
+            logger.info(f"Bot running for team {team_id} ({team.get('name', 'Unknown')})")
             
             # Save initial state
+            self.state_manager.save_state(team_id, {
+                'status': 'initializing',
+                'team_id': team_id
+            })
+            
+            # Step 1: Assign device
+            logger.info(f"Step 1: Assigning device for team {team_id}")
+            device_id = self.device_manager.assign_device_to_team(team_id)
+            if not device_id:
+                logger.warning(f"No device available for team {team_id}, continuing without device")
+            else:
+                logger.info(f"Device {device_id} assigned to team {team_id}")
+            
+            # Step 2: Login to managment.io
+            logger.info(f"Step 2: Logging in to managment.io for team {team_id}")
+            from automation.managment.login_workflow import LoginWorkflow
+            import os
+            
+            # Check if we're in development mode (headless=False for visible browser)
+            is_dev = os.environ.get('ENVIRONMENT', '').lower() == 'development'
+            
+            # TODO: Get phone number from ReddyCredential for this team
+            phone_number = None  # TODO: Fetch from ReddyCredential.phone_number
+            
+            login_workflow = LoginWorkflow(
+                team_id=team_id,
+                headless=not is_dev,  # Visible browser in dev mode
+                otp_service=None,  # TODO: Configure OTP service if needed
+                phone_number=phone_number,
+                dashboard_url='https://managment.io/en/admin/',
+                login_url='https://managment.io/signin/'
+            )
+            
+            login_result = login_workflow.execute()
+            
+            if login_result['status'] != 'success':
+                logger.error(f"Login failed for team {team_id}: {login_result.get('error', 'Unknown error')}")
+                self.state_manager.save_state(team_id, {
+                    'status': 'login_failed',
+                    'error': login_result.get('error', 'Login failed'),
+                    'team_id': team_id
+                })
+                return
+            
+            logger.info(f"Login successful for team {team_id}")
+            self.state_manager.save_state(team_id, {
+                'status': 'logged_in',
+                'session_id': login_result.get('session_id'),
+                'team_id': team_id
+            })
+            
+            # Step 3: Main bot loop - process transactions
+            logger.info(f"Step 3: Starting main bot loop for team {team_id}")
             self.state_manager.save_state(team_id, {
                 'status': 'running',
                 'team_id': team_id
             })
             
-            # TODO: Implement actual bot workflow:
-            # 1. Assign device
-            # 2. Login to managment.io
-            # 3. Process transactions
-            # 4. Handle wallet operations
-            
-            # Placeholder loop
             while not self.bot_stop_flags.get(team_id, False):
-                # Check for transactions to process
-                # Process transactions
-                # Sleep and check again
+                # TODO: Implement transaction processing logic here
+                # - Check for pending transactions
+                # - Process deposits/withdrawals
+                # - Handle wallet operations
+                
+                # For now, just keep the bot alive
                 import time
-                time.sleep(10)
+                time.sleep(30)  # Check every 30 seconds
                 
                 if self.bot_stop_flags.get(team_id, False):
                     break
@@ -150,9 +201,10 @@ class BotManager:
                 'status': 'stopped',
                 'team_id': team_id
             })
+            logger.info(f"Bot stopped for team {team_id}")
             
         except Exception as e:
-            logger.error(f"Error in bot for team {team_id}: {e}")
+            logger.error(f"Error in bot for team {team_id}: {e}", exc_info=True)
             self.state_manager.save_state(team_id, {
                 'status': 'error',
                 'error': str(e),
@@ -160,6 +212,19 @@ class BotManager:
             })
         finally:
             # Cleanup
+            if login_workflow:
+                try:
+                    # LoginWorkflow cleanup is handled in its execute() method
+                    pass
+                except:
+                    pass
+            
+            if device_id:
+                try:
+                    self.device_manager.release_device(device_id)
+                except:
+                    pass
+            
             self.lock_manager.release_team_lock(team_id)
     
     def is_bot_running(self, team_id: int) -> bool:

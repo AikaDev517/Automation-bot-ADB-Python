@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+
+{% block title %}Devices - Automation Bot Panel{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3 mb-0"><i class="bi bi-phone me-2"></i>Devices</h1>
+    <div>
+        <button class="btn btn-primary" onclick="refreshDevices()">
+            <i class="bi bi-arrow-clockwise me-2"></i>Refresh
+        </button>
+        <button class="btn btn-success" onclick="scanDevices()">
+            <i class="bi bi-search me-2"></i>Scan Devices
+        </button>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <i class="bi bi-list-ul me-2"></i>Connected Devices
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Device ID</th>
+                        <th>Model</th>
+                        <th>Android Version</th>
+                        <th>Status</th>
+                        <th>Assigned To</th>
+                        <th>Health</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="devices-table">
+                    {% if devices %}
+                        {% for device in devices %}
+                        <tr>
+                            <td><code>{{ device.device_id }}</code></td>
+                            <td>{{ device.model or 'Unknown' }}</td>
+                            <td>{{ device.android_version or 'Unknown' }}</td>
+                            <td>
+                                {% if device.locked %}
+                                <span class="badge bg-warning">In Use</span>
+                                {% else %}
+                                <span class="badge bg-success">Available</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if device.assigned_to %}
+                                <a href="/teams">Team #{{ device.assigned_to }}</a>
+                                {% elif device.team_id %}
+                                <a href="/teams">Team #{{ device.team_id }}</a>
+                                {% else %}
+                                <span class="text-muted">-</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if device.healthy %}
+                                <span class="badge bg-success">Healthy</span>
+                                {% else %}
+                                <span class="badge bg-danger">Unhealthy</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <button class="btn btn-sm btn-info" onclick="checkDevice('{{ device.device_id }}')">
+                                    <i class="bi bi-heart-pulse"></i>
+                                </button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="7" class="text-center text-muted">
+                                <i class="bi bi-inbox" style="font-size: 2rem;"></i>
+                                <p class="mt-2">No devices found</p>
+                            </td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function refreshDevices() {
+    location.reload();
+}
+
+function scanDevices() {
+    $.post('/api/devices/scan', function(data) {
+        if (data.success) {
+            alert('Device scan completed');
+            location.reload();
+        } else {
+            alert('Error scanning devices: ' + (data.error || 'Unknown error'));
+        }
+    });
+}
+
+function checkDevice(deviceId) {
+    $.get('/api/devices/' + deviceId + '/health', function(data) {
+        if (data.healthy) {
+            alert('Device is healthy');
+        } else {
+            alert('Device health check failed');
+        }
+        location.reload();
+    });
+}
+</script>
+{% endblock %}

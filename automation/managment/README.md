@@ -56,10 +56,10 @@ from automation.managment.login_workflow import LoginWorkflow
 
 # Create workflow
 workflow = LoginWorkflow(
-    user_id=1,
+    team_id=1,  # Team ID (each team has its own credentials)
     headless=False,
     otp_service=None,  # Your OTP service instance
-    phone_number="+1234567890"
+    phone_number="+1234567890"  # Optional: can be fetched from ReddyCredential
 )
 
 # Execute
@@ -73,28 +73,47 @@ else:
 
 ### Database Setup
 
-Before using, you need to add credentials to the database:
+Before using, you need to add credentials to the database. Each team requires:
+1. **Management.io credentials** (one per team)
+2. **Reddy OTP credentials** (one per team, optional)
 
 ```python
 from database.session import get_db
-from database.models import Credential
+from database.models import Team, ManagementCredential, ReddyCredential
 
 with get_db() as db:
-    credential = Credential(
-        user_id=1,
+    # Create team (if not exists)
+    team = db.query(Team).filter(Team.id == 1).first()
+    if not team:
+        team = Team(name="Team 1", description="Example team", is_active=True)
+        db.add(team)
+        db.flush()  # Get team.id
+    
+    # Add Management.io credentials
+    mgmt_cred = ManagementCredential(
+        team_id=team.id,
         username='your_username',
         password='your_password',
-        platform='managment.io',
         is_active=True
     )
-    db.add(credential)
+    db.add(mgmt_cred)
+    
+    # Add Reddy OTP credentials (optional)
+    reddy_cred = ReddyCredential(
+        team_id=team.id,
+        api_key='your_reddy_api_key',
+        api_secret='your_reddy_api_secret',  # Optional
+        phone_number='+1234567890',  # Optional
+        is_active=True
+    )
+    db.add(reddy_cred)
+    
     db.commit()
 ```
 
 ## Components
 
-- **LoginWorkflow**: Main orchestrator that executes the complete workflow
-- **LoginAutomation**: Handles login form filling and submission
+- **LoginWorkflow**: Main orchestrator that executes the complete workflow (includes login form filling, OTP handling, and session management)
 - **SessionChecker**: Checks if user is already logged in
 - **OTPHandler**: Handles OTP fetching and input
 - **SessionManager**: Manages session storage in MySQL database

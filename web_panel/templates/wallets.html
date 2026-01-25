@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+
+{% block title %}Wallets - Automation Bot Panel{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3 mb-0"><i class="bi bi-wallet2 me-2"></i>Wallets</h1>
+    <button class="btn btn-primary" onclick="refreshWallets()">
+        <i class="bi bi-arrow-clockwise me-2"></i>Refresh
+    </button>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-md-4">
+        <div class="stat-card">
+            <div class="stat-icon" style="background: #e0e7ff; color: var(--primary-color);">
+                <i class="bi bi-wallet2"></i>
+            </div>
+            <h3 class="mb-1" id="total-wallets">{{ wallets|length }}</h3>
+            <p class="text-muted mb-0">Total Wallets</p>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="stat-card">
+            <div class="stat-icon" style="background: #d1fae5; color: var(--success-color);">
+                <i class="bi bi-check-circle"></i>
+            </div>
+            <h3 class="mb-1" id="active-wallets">{{ wallets|selectattr('is_active', 'equalto', True)|list|length }}</h3>
+            <p class="text-muted mb-0">Active Wallets</p>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="stat-card">
+            <div class="stat-icon" style="background: #fef3c7; color: var(--warning-color);">
+                <i class="bi bi-currency-dollar"></i>
+            </div>
+            <h3 class="mb-1" id="total-balance">-</h3>
+            <p class="text-muted mb-0">Total Balance</p>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <i class="bi bi-list-ul me-2"></i>Wallets List
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Wallet Type</th>
+                        <th>Phone Number</th>
+                        <th>Balance</th>
+                        <th>Status</th>
+                        <th>Team</th>
+                        <th>Device</th>
+                        <th>Last Updated</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="wallets-table">
+                    {% if wallets %}
+                        {% for wallet in wallets %}
+                        <tr>
+                            <td>{{ wallet.id }}</td>
+                            <td>
+                                <span class="badge bg-info">{{ wallet.wallet_type or wallet.platform or 'Unknown' }}</span>
+                            </td>
+                            <td>{{ wallet.phone_number or wallet.account or '-' }}</td>
+                            <td>
+                                <strong>{{ wallet.balance or '0.00' }}</strong>
+                                <small class="text-muted">BDT</small>
+                            </td>
+                            <td>
+                                {% if wallet.is_active %}
+                                <span class="badge bg-success">Active</span>
+                                {% else %}
+                                <span class="badge bg-secondary">Inactive</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if wallet.team_id %}
+                                <a href="/teams">Team #{{ wallet.team_id }}</a>
+                                {% else %}
+                                <span class="text-muted">-</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if wallet.device_id %}
+                                Device #{{ wallet.device_id }}
+                                {% else %}
+                                <span class="text-muted">-</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ wallet.updated_at[:16] if wallet.updated_at else '-' }}</td>
+                            <td>
+                                <div class="btn-group btn-group-sm">
+                                    <button class="btn btn-info" onclick="refreshBalance({{ wallet.id }})" title="Refresh Balance">
+                                        <i class="bi bi-arrow-clockwise"></i>
+                                    </button>
+                                    <button class="btn btn-warning" onclick="viewWallet({{ wallet.id }})" title="View Details">
+                                        <i class="bi bi-eye"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="9" class="text-center text-muted">
+                                <i class="bi bi-inbox" style="font-size: 2rem;"></i>
+                                <p class="mt-2">No wallets found</p>
+                            </td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function refreshWallets() {
+    location.reload();
+}
+
+function refreshBalance(walletId) {
+    $.post('/api/wallets/' + walletId + '/refresh', function(data) {
+        if (data.success) {
+            alert('Balance refreshed');
+            location.reload();
+        } else {
+            alert('Error: ' + (data.error || 'Unknown error'));
+        }
+    });
+}
+
+function viewWallet(walletId) {
+    window.location.href = '/api/wallets/' + walletId;
+}
+</script>
+{% endblock %}

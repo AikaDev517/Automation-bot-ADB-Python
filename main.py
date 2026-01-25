@@ -70,7 +70,17 @@ def main():
         # TODO: Start FastAPI server from api/main.py
         
         # Start bot manager for active teams
-        # TODO: Load active teams and start bots
+        logger.info("Loading active teams...")
+        active_teams = team_manager.get_active_teams()
+        logger.info(f"Found {len(active_teams)} active team(s)")
+        
+        for team in active_teams:
+            team_id = team['id']
+            logger.info(f"Starting bot for team {team_id} ({team.get('name', 'Unknown')})")
+            if bot_manager.start_bot(team_id):
+                logger.info(f"Bot started successfully for team {team_id}")
+            else:
+                logger.warning(f"Failed to start bot for team {team_id}")
         
         logger.info("System started successfully")
         logger.info("Press Ctrl+C to stop")

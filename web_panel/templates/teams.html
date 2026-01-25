@@ -1,0 +1,619 @@
+{% extends "base.html" %}
+
+{% block title %}Teams - Automation Bot Panel{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3 mb-0"><i class="bi bi-people me-2"></i>Teams</h1>
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addTeamModal">
+        <i class="bi bi-plus-circle me-2"></i>Add Team
+    </button>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <i class="bi bi-list-ul me-2"></i>Teams List
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>Description</th>
+                        <th>Status</th>
+                        <th>Bot Status</th>
+                        <th>Created</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="teams-table">
+                    {% if teams %}
+                        {% for team in teams %}
+                        <tr>
+                            <td>{{ team.id }}</td>
+                            <td><strong>{{ team.name }}</strong></td>
+                            <td>{{ team.description or '-' }}</td>
+                            <td>
+                                {% if team.is_active %}
+                                <span class="badge bg-success">Active</span>
+                                {% else %}
+                                <span class="badge bg-secondary">Inactive</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if team.bot_running %}
+                                <span class="badge bg-primary">Running</span>
+                                {% else %}
+                                <span class="badge bg-secondary">Stopped</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ team.created_at[:10] if team.created_at else '-' }}</td>
+                            <td>
+                                <div class="btn-group btn-group-sm">
+                                    {% if team.bot_running %}
+                                    <button class="btn btn-danger" onclick="stopBot({{ team.id }})" title="Stop Bot">
+                                        <i class="bi bi-stop-circle"></i>
+                                    </button>
+                                    {% else %}
+                                    <button class="btn btn-success" onclick="startBot({{ team.id }})" title="Start Bot">
+                                        <i class="bi bi-play-circle"></i>
+                                    </button>
+                                    {% endif %}
+                                    <button class="btn btn-info" onclick="viewTeam({{ team.id }})" title="View Details">
+                                        <i class="bi bi-eye"></i>
+                                    </button>
+                                    <button class="btn btn-warning" onclick="editTeam({{ team.id }})" title="Edit">
+                                        <i class="bi bi-pencil"></i>
+                                    </button>
+                                    <button class="btn btn-secondary" onclick="manageCredentials({{ team.id }})" title="Manage Credentials">
+                                        <i class="bi bi-key"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="7" class="text-center text-muted">
+                                <i class="bi bi-inbox" style="font-size: 2rem;"></i>
+                                <p class="mt-2">No teams found</p>
+                            </td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Add Team Modal -->
+<div class="modal fade" id="addTeamModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Add New Team</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="addTeamForm" onsubmit="addTeam(event)">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="teamName" class="form-label">Team Name</label>
+                        <input type="text" class="form-control" id="teamName" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="teamDescription" class="form-label">Description</label>
+                        <textarea class="form-control" id="teamDescription" rows="3"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Add Team</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Manage Credentials Modal -->
+<div class="modal fade" id="manageCredentialsModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Manage Credentials - Team <span id="credTeamName"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <ul class="nav nav-tabs mb-3" id="credTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="mgmt-tab" data-bs-toggle="tab" data-bs-target="#mgmt-cred" type="button" role="tab">
+                            <i class="bi bi-shield-lock me-2"></i>Management.io
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="reddy-tab" data-bs-toggle="tab" data-bs-target="#reddy-cred" type="button" role="tab">
+                            <i class="bi bi-phone me-2"></i>Reddy OTP
+                        </button>
+                    </li>
+                </ul>
+                
+                <div class="tab-content" id="credTabContent">
+                    <!-- Management.io Credentials Tab -->
+                    <div class="tab-pane fade show active" id="mgmt-cred" role="tabpanel">
+                        <div id="mgmtStatus" class="alert alert-info mb-3" style="display: none;"></div>
+                        <form id="mgmtCredForm" onsubmit="saveManagementCred(event)">
+                            <input type="hidden" id="mgmtTeamId">
+                            <div class="mb-3">
+                                <label for="mgmtUsername" class="form-label">Username</label>
+                                <input type="text" class="form-control" id="mgmtUsername" required>
+                            </div>
+                            <div class="mb-3">
+                                <label for="mgmtPassword" class="form-label">Password</label>
+                                <input type="password" class="form-control" id="mgmtPassword" required>
+                                <small class="text-muted">Leave blank to keep existing password when updating</small>
+                            </div>
+                            <div class="mb-3 form-check">
+                                <input type="checkbox" class="form-check-input" id="mgmtIsActive" checked>
+                                <label class="form-check-label" for="mgmtIsActive">Active</label>
+                            </div>
+                            <div class="d-flex justify-content-end">
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="bi bi-save me-2"></i>Save Credentials
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                    
+                    <!-- Reddy OTP Credentials Tab -->
+                    <div class="tab-pane fade" id="reddy-cred" role="tabpanel">
+                        <div id="reddyStatus" class="alert alert-info mb-3" style="display: none;"></div>
+                        <form id="reddyCredForm" onsubmit="saveReddyCred(event)">
+                            <input type="hidden" id="reddyTeamId">
+                            <div class="mb-3">
+                                <label for="reddyApiKey" class="form-label">API Key</label>
+                                <input type="text" class="form-control" id="reddyApiKey" required>
+                            </div>
+                            <div class="mb-3">
+                                <label for="reddyApiSecret" class="form-label">API Secret (Optional)</label>
+                                <input type="password" class="form-control" id="reddyApiSecret">
+                                <small class="text-muted">Leave blank to keep existing secret when updating</small>
+                            </div>
+                            <div class="mb-3">
+                                <label for="reddyPhoneNumber" class="form-label">Phone Number (Optional)</label>
+                                <input type="text" class="form-control" id="reddyPhoneNumber" placeholder="e.g., +8801234567890">
+                            </div>
+                            <div class="mb-3 form-check">
+                                <input type="checkbox" class="form-check-input" id="reddyIsActive" checked>
+                                <label class="form-check-label" for="reddyIsActive">Active</label>
+                            </div>
+                            <div class="d-flex justify-content-end">
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="bi bi-save me-2"></i>Save Credentials
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function startBot(teamId) {
+    if (!confirm('Start bot for this team?')) return;
+    
+    $.ajax({
+        url: '/api/teams/' + teamId + '/start',
+        method: 'POST',
+        contentType: 'application/json',
+        success: function(data) {
+            if (data.success) {
+                alert('Bot started successfully');
+                location.reload();
+            } else {
+                alert('Error: ' + (data.error || 'Unknown error'));
+            }
+        },
+        error: function(xhr) {
+            let errorMsg = 'Unknown error';
+            try {
+                const response = xhr.responseJSON;
+                if (response && response.detail) {
+                    errorMsg = typeof response.detail === 'string' ? response.detail : JSON.stringify(response.detail);
+                } else if (response && response.error) {
+                    errorMsg = response.error;
+                }
+            } catch (e) {
+                errorMsg = 'Failed to parse error response';
+            }
+            alert('Error: ' + errorMsg);
+        }
+    });
+}
+
+function stopBot(teamId) {
+    if (!confirm('Stop bot for this team?')) return;
+    
+    $.ajax({
+        url: '/api/teams/' + teamId + '/stop',
+        method: 'POST',
+        contentType: 'application/json',
+        success: function(data) {
+            if (data.success) {
+                alert('Bot stopped successfully');
+                location.reload();
+            } else {
+                alert('Error: ' + (data.error || 'Unknown error'));
+            }
+        },
+        error: function(xhr) {
+            let errorMsg = 'Unknown error';
+            try {
+                const response = xhr.responseJSON;
+                if (response && response.detail) {
+                    errorMsg = typeof response.detail === 'string' ? response.detail : JSON.stringify(response.detail);
+                } else if (response && response.error) {
+                    errorMsg = response.error;
+                }
+            } catch (e) {
+                errorMsg = 'Failed to parse error response';
+            }
+            alert('Error: ' + errorMsg);
+        }
+    });
+}
+
+function viewTeam(teamId) {
+    window.location.href = '/api/teams/' + teamId;
+}
+
+function editTeam(teamId) {
+    alert('Edit team functionality coming soon');
+}
+
+let currentTeamId = null;
+
+function manageCredentials(teamId) {
+    currentTeamId = teamId;
+    
+    // Fetch team details
+    $.get('/api/teams/' + teamId, function(team) {
+        $('#credTeamName').text(team.name || '#' + teamId);
+        
+        // Load Management.io credentials
+        loadManagementCredentials(teamId);
+        
+        // Load Reddy credentials
+        loadReddyCredentials(teamId);
+        
+        // Show modal
+        $('#manageCredentialsModal').modal('show');
+    }).fail(function() {
+        alert('Failed to load team information');
+    });
+}
+
+function loadManagementCredentials(teamId) {
+    $('#mgmtTeamId').val(teamId);
+    $('#mgmtStatus').hide();
+    
+    $.get('/api/credentials/management/' + teamId)
+        .done(function(cred) {
+            $('#mgmtUsername').val(cred.username || '');
+            $('#mgmtPassword').val(''); // Don't show password
+            $('#mgmtPassword').attr('placeholder', 'Enter new password or leave blank to keep existing');
+            $('#mgmtIsActive').prop('checked', cred.is_active !== false);
+            $('#mgmtStatus').removeClass('alert-danger').addClass('alert-info')
+                .html('<i class="bi bi-info-circle me-2"></i>Existing credentials found. Update below or leave password blank to keep existing.')
+                .show();
+        })
+        .fail(function(xhr) {
+            if (xhr.status === 404) {
+                // No credentials exist yet
+                $('#mgmtUsername').val('');
+                $('#mgmtPassword').val('');
+                $('#mgmtPassword').attr('placeholder', 'Enter password');
+                $('#mgmtIsActive').prop('checked', true);
+                $('#mgmtStatus').removeClass('alert-danger').addClass('alert-warning')
+                    .html('<i class="bi bi-exclamation-triangle me-2"></i>No credentials configured. Please add them below.')
+                    .show();
+            } else {
+                $('#mgmtStatus').removeClass('alert-info alert-warning').addClass('alert-danger')
+                    .html('<i class="bi bi-x-circle me-2"></i>Error loading credentials')
+                    .show();
+            }
+        });
+}
+
+function loadReddyCredentials(teamId) {
+    $('#reddyTeamId').val(teamId);
+    $('#reddyStatus').hide();
+    
+    $.get('/api/credentials/reddy/' + teamId)
+        .done(function(cred) {
+            $('#reddyApiKey').val(cred.api_key || '');
+            $('#reddyApiSecret').val(''); // Don't show secret
+            $('#reddyApiSecret').attr('placeholder', 'Enter new secret or leave blank to keep existing');
+            $('#reddyPhoneNumber').val(cred.phone_number || '');
+            $('#reddyIsActive').prop('checked', cred.is_active !== false);
+            $('#reddyStatus').removeClass('alert-danger').addClass('alert-info')
+                .html('<i class="bi bi-info-circle me-2"></i>Existing credentials found. Update below or leave secret blank to keep existing.')
+                .show();
+        })
+        .fail(function(xhr) {
+            if (xhr.status === 404) {
+                // No credentials exist yet
+                $('#reddyApiKey').val('');
+                $('#reddyApiSecret').val('');
+                $('#reddyApiSecret').attr('placeholder', 'Enter API secret');
+                $('#reddyPhoneNumber').val('');
+                $('#reddyIsActive').prop('checked', true);
+                $('#reddyStatus').removeClass('alert-danger').addClass('alert-warning')
+                    .html('<i class="bi bi-exclamation-triangle me-2"></i>No credentials configured. Please add them below.')
+                    .show();
+            } else {
+                $('#reddyStatus').removeClass('alert-info alert-warning').addClass('alert-danger')
+                    .html('<i class="bi bi-x-circle me-2"></i>Error loading credentials')
+                    .show();
+            }
+        });
+}
+
+function saveManagementCred(event) {
+    event.preventDefault();
+    
+    const teamId = parseInt($('#mgmtTeamId').val());
+    const username = $('#mgmtUsername').val();
+    const password = $('#mgmtPassword').val();
+    const isActive = $('#mgmtIsActive').is(':checked');
+    
+    if (!username) {
+        alert('Username is required');
+        return;
+    }
+    
+    // Check if credentials exist
+    $.get('/api/credentials/management/' + teamId)
+        .done(function() {
+            // Update existing
+            const updateData = {
+                username: username,
+                is_active: isActive
+            };
+            if (password) {
+                updateData.password = password;
+            }
+            
+            $.ajax({
+                url: '/api/credentials/management/' + teamId,
+                method: 'PUT',
+                contentType: 'application/json; charset=utf-8',
+                dataType: 'json',
+                processData: false,
+                data: JSON.stringify(updateData),
+                success: function(response) {
+                    if (response.success) {
+                        $('#mgmtStatus').removeClass('alert-danger').addClass('alert-success')
+                            .html('<i class="bi bi-check-circle me-2"></i>Credentials updated successfully!')
+                            .show();
+                        $('#mgmtPassword').val('').attr('placeholder', 'Enter new password or leave blank to keep existing');
+                    }
+                },
+                error: function(xhr) {
+                    let errorMsg = 'Unknown error';
+                    try {
+                        const response = xhr.responseJSON;
+                        if (response && response.detail) {
+                            errorMsg = typeof response.detail === 'string' ? response.detail : JSON.stringify(response.detail);
+                        }
+                    } catch (e) {}
+                    $('#mgmtStatus').removeClass('alert-success alert-info').addClass('alert-danger')
+                        .html('<i class="bi bi-x-circle me-2"></i>Error: ' + errorMsg)
+                        .show();
+                }
+            });
+        })
+        .fail(function(xhr) {
+            if (xhr.status === 404) {
+                // Create new
+                if (!password) {
+                    alert('Password is required when creating new credentials');
+                    return;
+                }
+                
+                const createData = {
+                    team_id: teamId,
+                    username: username,
+                    password: password,
+                    is_active: isActive
+                };
+                
+                $.ajax({
+                    url: '/api/credentials/management',
+                    method: 'POST',
+                    contentType: 'application/json; charset=utf-8',
+                    dataType: 'json',
+                    processData: false,
+                    data: JSON.stringify(createData),
+                    success: function(response) {
+                        if (response.success) {
+                            $('#mgmtStatus').removeClass('alert-danger').addClass('alert-success')
+                                .html('<i class="bi bi-check-circle me-2"></i>Credentials created successfully!')
+                                .show();
+                            $('#mgmtPassword').val('').attr('placeholder', 'Enter new password or leave blank to keep existing');
+                        }
+                    },
+                    error: function(xhr) {
+                        let errorMsg = 'Unknown error';
+                        try {
+                            const response = xhr.responseJSON;
+                            if (response && response.detail) {
+                                errorMsg = typeof response.detail === 'string' ? response.detail : JSON.stringify(response.detail);
+                            }
+                        } catch (e) {}
+                        $('#mgmtStatus').removeClass('alert-success alert-info').addClass('alert-danger')
+                            .html('<i class="bi bi-x-circle me-2"></i>Error: ' + errorMsg)
+                            .show();
+                    }
+                });
+            }
+        });
+}
+
+function saveReddyCred(event) {
+    event.preventDefault();
+    
+    const teamId = parseInt($('#reddyTeamId').val());
+    const apiKey = $('#reddyApiKey').val();
+    const apiSecret = $('#reddyApiSecret').val();
+    const phoneNumber = $('#reddyPhoneNumber').val();
+    const isActive = $('#reddyIsActive').is(':checked');
+    
+    if (!apiKey) {
+        alert('API Key is required');
+        return;
+    }
+    
+    // Check if credentials exist
+    $.get('/api/credentials/reddy/' + teamId)
+        .done(function() {
+            // Update existing
+            const updateData = {
+                api_key: apiKey,
+                phone_number: phoneNumber || null,
+                is_active: isActive
+            };
+            if (apiSecret) {
+                updateData.api_secret = apiSecret;
+            }
+            
+            $.ajax({
+                url: '/api/credentials/reddy/' + teamId,
+                method: 'PUT',
+                contentType: 'application/json; charset=utf-8',
+                dataType: 'json',
+                processData: false,
+                data: JSON.stringify(updateData),
+                success: function(response) {
+                    if (response.success) {
+                        $('#reddyStatus').removeClass('alert-danger').addClass('alert-success')
+                            .html('<i class="bi bi-check-circle me-2"></i>Credentials updated successfully!')
+                            .show();
+                        $('#reddyApiSecret').val('').attr('placeholder', 'Enter new secret or leave blank to keep existing');
+                    }
+                },
+                error: function(xhr) {
+                    let errorMsg = 'Unknown error';
+                    try {
+                        const response = xhr.responseJSON;
+                        if (response && response.detail) {
+                            errorMsg = typeof response.detail === 'string' ? response.detail : JSON.stringify(response.detail);
+                        }
+                    } catch (e) {}
+                    $('#reddyStatus').removeClass('alert-success alert-info').addClass('alert-danger')
+                        .html('<i class="bi bi-x-circle me-2"></i>Error: ' + errorMsg)
+                        .show();
+                }
+            });
+        })
+        .fail(function(xhr) {
+            if (xhr.status === 404) {
+                // Create new
+                const createData = {
+                    team_id: teamId,
+                    api_key: apiKey,
+                    api_secret: apiSecret || null,
+                    phone_number: phoneNumber || null,
+                    is_active: isActive
+                };
+                
+                $.ajax({
+                    url: '/api/credentials/reddy',
+                    method: 'POST',
+                    contentType: 'application/json; charset=utf-8',
+                    dataType: 'json',
+                    processData: false,
+                    data: JSON.stringify(createData),
+                    success: function(response) {
+                        if (response.success) {
+                            $('#reddyStatus').removeClass('alert-danger').addClass('alert-success')
+                                .html('<i class="bi bi-check-circle me-2"></i>Credentials created successfully!')
+                                .show();
+                            $('#reddyApiSecret').val('').attr('placeholder', 'Enter new secret or leave blank to keep existing');
+                        }
+                    },
+                    error: function(xhr) {
+                        let errorMsg = 'Unknown error';
+                        try {
+                            const response = xhr.responseJSON;
+                            if (response && response.detail) {
+                                errorMsg = typeof response.detail === 'string' ? response.detail : JSON.stringify(response.detail);
+                            }
+                        } catch (e) {}
+                        $('#reddyStatus').removeClass('alert-success alert-info').addClass('alert-danger')
+                            .html('<i class="bi bi-x-circle me-2"></i>Error: ' + errorMsg)
+                            .show();
+                    }
+                });
+            }
+        });
+}
+
+function addTeam(event) {
+    event.preventDefault();
+    
+    const data = {
+        name: $('#teamName').val(),
+        description: $('#teamDescription').val() || null,
+        is_active: true
+    };
+    
+    $.ajax({
+        url: '/api/teams',
+        method: 'POST',
+        contentType: 'application/json; charset=utf-8',
+        dataType: 'json',
+        processData: false,
+        data: JSON.stringify(data),
+        success: function(response) {
+            if (response.success || response.id) {
+                $('#addTeamModal').modal('hide');
+                $('#addTeamForm')[0].reset();
+                location.reload();
+            } else {
+                alert('Error: ' + (response.error || 'Unknown error'));
+            }
+        },
+        error: function(xhr) {
+            let errorMsg = 'Unknown error';
+            try {
+                const response = xhr.responseJSON;
+                if (response && response.detail) {
+                    if (Array.isArray(response.detail)) {
+                        errorMsg = response.detail.map(d => d.msg || d.message || JSON.stringify(d)).join(', ');
+                    } else if (typeof response.detail === 'string') {
+                        errorMsg = response.detail;
+                    } else {
+                        errorMsg = JSON.stringify(response.detail);
+                    }
+                } else if (response && response.error) {
+                    errorMsg = response.error;
+                } else if (xhr.responseText) {
+                    errorMsg = xhr.responseText;
+                }
+            } catch (e) {
+                errorMsg = 'Failed to parse error response';
+            }
+            alert('Error: ' + errorMsg);
+        }
+    });
+}
+</script>
+{% endblock %}

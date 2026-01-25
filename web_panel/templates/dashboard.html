@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Automation Bot Panel{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3 mb-0"><i class="bi bi-speedometer2 me-2"></i>Dashboard</h1>
+    <button class="btn btn-primary" onclick="refreshDashboard()">
+        <i class="bi bi-arrow-clockwise me-2"></i>Refresh
+    </button>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-md-3">
+        <div class="stat-card">
+            <div class="stat-icon" style="background: #e0e7ff; color: var(--primary-color);">
+                <i class="bi bi-people"></i>
+            </div>
+            <h3 class="mb-1" id="stat-teams">{{ stats.get('teams', 0) }}</h3>
+            <p class="text-muted mb-0">Active Teams</p>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="stat-card">
+            <div class="stat-icon" style="background: #d1fae5; color: var(--success-color);">
+                <i class="bi bi-phone"></i>
+            </div>
+            <h3 class="mb-1" id="stat-devices">{{ stats.get('devices', 0) }}</h3>
+            <p class="text-muted mb-0">Available Devices</p>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="stat-card">
+            <div class="stat-icon" style="background: #fef3c7; color: var(--warning-color);">
+                <i class="bi bi-play-circle"></i>
+            </div>
+            <h3 class="mb-1" id="stat-running">{{ stats.get('running_bots', 0) }}</h3>
+            <p class="text-muted mb-0">Running Bots</p>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="stat-card">
+            <div class="stat-icon" style="background: #fee2e2; color: var(--danger-color);">
+                <i class="bi bi-exclamation-triangle"></i>
+            </div>
+            <h3 class="mb-1" id="stat-errors">{{ stats.get('errors', 0) }}</h3>
+            <p class="text-muted mb-0">Recent Errors</p>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-activity me-2"></i>System Status
+            </div>
+            <div class="card-body">
+                <div id="system-status">
+                    <div class="d-flex align-items-center mb-3">
+                        <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
+                        <span>Loading system status...</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-clock-history me-2"></i>Recent Activity
+            </div>
+            <div class="card-body">
+                <div id="recent-activity">
+                    <p class="text-muted text-center">No recent activity</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function refreshDashboard() {
+    location.reload();
+}
+
+// Auto-refresh every 30 seconds
+setInterval(function() {
+    $.get('/api/stats', function(data) {
+        if (data.teams !== undefined) $('#stat-teams').text(data.teams);
+        if (data.devices !== undefined) $('#stat-devices').text(data.devices);
+        if (data.running_bots !== undefined) $('#stat-running').text(data.running_bots);
+        if (data.errors !== undefined) $('#stat-errors').text(data.errors);
+    });
+}, 30000);
+</script>
+{% endblock %}
